@@ -1,0 +1,1494 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    
+    <!-- Cache Busting Meta Tags -->
+    <meta http-equiv="Cache-Control" content="no-cache, no-store, must-revalidate">
+    <meta http-equiv="Pragma" content="no-cache">
+    <meta http-equiv="Expires" content="0">
+    <meta name="cache-control" content="no-cache">
+    <meta name="expires" content="0">
+    <meta name="last-modified" content="Tue, 01 Jan 1980 1:00:00 GMT">
+    
+    <title>Budget 101 - Simulateur Financier École IT</title>
+    
+    <script>
+        // Clear all application caches on load
+        (function() {
+            console.log('🧹 Clearing application caches...');
+            
+            // Clear localStorage
+            if (typeof(Storage) !== "undefined") {
+                localStorage.clear();
+                sessionStorage.clear();
+                console.log('✅ localStorage and sessionStorage cleared');
+            }
+            
+            // Clear service worker caches if they exist
+            if ('caches' in window) {
+                caches.keys().then(function(names) {
+                    for (let name of names) {
+                        caches.delete(name);
+                    }
+                    console.log('✅ Service worker caches cleared');
+                });
+            }
+            
+            // Generate cache-busting timestamp
+            window.CACHE_BUSTER = Date.now() + '_' + Math.random().toString(36).substr(2, 9);
+            console.log('🔄 Cache buster generated:', window.CACHE_BUSTER);
+        })();
+    </script>
+    
+    <!-- CSS with cache busting - will be updated by JavaScript -->
+    <link rel="stylesheet" href="styles.css" id="main-css">
+    
+    <!-- External CDN libraries (these have their own versioning) -->
+    <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.0/dist/chart.umd.min.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/dayjs@1.11.10/dayjs.min.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/dayjs@1.11.10/locale/fr.js"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/FileSaver.js/2.0.5/FileSaver.min.js"></script>
+</head>
+<body>
+    <div class="app-container" x-data="budgetApp()">
+        <aside class="sidebar">
+            <header class="sidebar-header">
+                <h1>École 101</h1>
+                <p>Simulateur Budget 2026-2031</p>
+            </header>
+            
+            <div class="tabs">
+                <button @click="activeTab = 'hypotheses'" :class="{'active': activeTab === 'hypotheses'}" x-tooltip="'tabHypotheses'">Hypothèses</button>
+                <button @click="activeTab = 'revenus'" :class="{'active': activeTab === 'revenus'}" x-tooltip="'tabRevenus'">Revenus</button>
+                <button @click="activeTab = 'charges'" :class="{'active': activeTab === 'charges'}" x-tooltip="'tabCharges'">Charges</button>
+                <button @click="activeTab = 'fiscalite'" :class="{'active': activeTab === 'fiscalite'}" x-tooltip="'tabFiscalite'">Fiscalité</button>
+            </div>
+            
+            <div class="tab-content">
+                <div x-show="activeTab === 'revenus'" class="tab-panel">
+                    <h3>Paramètres Revenus</h3>
+                    
+                    <div class="param-group" :class="[getParameterValidationClass('tuitionFee'), {'has-validation': getParameterValidationMessage('tuitionFee')}]">
+                        <label x-tooltip="'tuitionFee'">Frais de scolarité Année 1-2 (€/semestre)</label>
+                        <input type="range" x-model="params.tuitionFee" min="2000" max="8000" step="100" x-tooltip="'tuitionFee'">
+                        <input type="number" x-model="params.tuitionFee" class="param-input" x-tooltip="'tuitionFee'">
+                        <div class="validation-message" 
+                             :class="{'error': !parameterValidation.tuitionFee?.valid, 'warning': parameterValidation.tuitionFee?.warning}"
+                             x-show="getParameterValidationMessage('tuitionFee')"
+                             x-text="getParameterValidationMessage('tuitionFee')"></div>
+                    </div>
+                    
+                    <div class="param-group" :class="[getParameterValidationClass('apprenticeTuitionFee'), {'has-validation': getParameterValidationMessage('apprenticeTuitionFee')}]">
+                        <label x-tooltip="'apprenticeTuitionFee'">Frais de scolarité Année 3-5 (€/semestre)</label>
+                        <input type="range" x-model="params.apprenticeTuitionFee" min="3000" max="10000" step="100" x-tooltip="'apprenticeTuitionFee'">
+                        <input type="number" x-model="params.apprenticeTuitionFee" class="param-input" x-tooltip="'apprenticeTuitionFee'">
+                        <div class="validation-message" 
+                             :class="{'error': !parameterValidation.apprenticeTuitionFee?.valid, 'warning': parameterValidation.apprenticeTuitionFee?.warning}"
+                             x-show="getParameterValidationMessage('apprenticeTuitionFee')"
+                             x-text="getParameterValidationMessage('apprenticeTuitionFee')"></div>
+                    </div>
+                    
+                    <div class="param-group">
+                        <label x-tooltip="'roomRental'">VAE (€/mois)</label>
+                        <input type="range" x-model="params.roomRental" min="0" max="10000" step="100" x-tooltip="'roomRental'">
+                        <input type="number" x-model="params.roomRental" class="param-input" x-tooltip="'roomRental'">
+                    </div>
+                    
+                    <div class="param-group">
+                        <label x-tooltip="'apprenticeshipTax'">Taxe d'apprentissage (€/an)</label>
+                        <input type="range" x-model="params.apprenticeshipTax" min="0" max="50000" step="1000" x-tooltip="'apprenticeshipTax'">
+                        <input type="number" x-model="params.apprenticeshipTax" class="param-input" x-tooltip="'apprenticeshipTax'">
+                    </div>
+
+                    
+                    <div class="param-group" :class="[getParameterValidationClass('cpfFundingRate'), {'has-validation': getParameterValidationMessage('cpfFundingRate')}]">
+                        <label x-tooltip="'cpfFundingRate'">Financement CPF (% formation continue)</label>
+                        <input type="range" x-model="params.cpfFundingRate" min="0" max="50" step="5" x-tooltip="'cpfFundingRate'">
+                        <input type="number" x-model="params.cpfFundingRate" class="param-input" x-tooltip="'cpfFundingRate'">
+                        <div class="validation-message" 
+                             :class="{'error': !parameterValidation.cpfFundingRate?.valid, 'warning': parameterValidation.cpfFundingRate?.warning}"
+                             x-show="getParameterValidationMessage('cpfFundingRate')"
+                             x-text="getParameterValidationMessage('cpfFundingRate')"></div>
+                    </div>
+                    
+                    <div class="param-group" :class="[getParameterValidationClass('governmentSubsidyRate'), {'has-validation': getParameterValidationMessage('governmentSubsidyRate')}]">
+                        <label x-tooltip="'governmentSubsidyRate'">Subventions publiques (% du CA)</label>
+                        <input type="range" x-model="params.governmentSubsidyRate" min="0" max="30" step="1" x-tooltip="'governmentSubsidyRate'">
+                        <input type="number" x-model="params.governmentSubsidyRate" class="param-input" x-tooltip="'governmentSubsidyRate'">
+                        <div class="validation-message" 
+                             :class="{'error': !parameterValidation.governmentSubsidyRate?.valid, 'warning': parameterValidation.governmentSubsidyRate?.warning}"
+                             x-show="getParameterValidationMessage('governmentSubsidyRate')"
+                             x-text="getParameterValidationMessage('governmentSubsidyRate')"></div>
+                    </div>
+                    
+                </div>
+                
+                <div x-show="activeTab === 'charges'" class="tab-panel">
+                    <h3>Paramètres Charges</h3>
+                    
+                    <div class="param-group">
+                        <label x-tooltip="'teacherSalary'">Salaire moyen prof (€/mois)</label>
+                        <input type="range" x-model="params.teacherSalary" min="2000" max="5000" step="100" x-tooltip="'teacherSalary'">
+                        <input type="number" x-model="params.teacherSalary" class="param-input" x-tooltip="'teacherSalary'">
+                    </div>
+                    
+                    <div class="param-group">
+                        <label x-tooltip="'adminSalary'">Salaire moyen admin (€/mois)</label>
+                        <input type="range" x-model="params.adminSalary" min="1800" max="3500" step="100" x-tooltip="'adminSalary'">
+                        <input type="number" x-model="params.adminSalary" class="param-input" x-tooltip="'adminSalary'">
+                    </div>
+                    
+                    <div class="param-group">
+                        <label x-tooltip="'externalTeacherRate'">Profs externes (€/heure)</label>
+                        <input type="range" x-model="params.externalTeacherRate" min="30" max="150" step="5" x-tooltip="'externalTeacherRate'">
+                        <input type="number" x-model="params.externalTeacherRate" class="param-input" x-tooltip="'externalTeacherRate'">
+                    </div>
+                    
+                    <div class="param-group">
+                        <label x-tooltip="'externalHours'">Heures externes/mois</label>
+                        <input type="range" x-model="params.externalHours" min="0" max="200" step="10" x-tooltip="'externalHours'">
+                        <input type="number" x-model="params.externalHours" class="param-input" x-tooltip="'externalHours'">
+                    </div>
+                    
+                    <div class="param-group">
+                        <label x-tooltip="'rent'">Loyer mensuel (€)</label>
+                        <input type="range" x-model="params.rent" min="0" max="15000" step="100" x-tooltip="'rent'">
+                        <input type="number" x-model="params.rent" class="param-input" x-tooltip="'rent'">
+                    </div>
+                    
+                    <div class="param-group">
+                        <label x-tooltip="'itEquipment'">Équipement IT (€/mois)</label>
+                        <input type="range" x-model="params.itEquipment" min="0" max="5000" step="100" x-tooltip="'itEquipment'">
+                        <input type="number" x-model="params.itEquipment" class="param-input" x-tooltip="'itEquipment'">
+                    </div>
+                    
+                    <div class="param-group">
+                        <label x-tooltip="'softwareLicenses'">Licences logicielles (€/mois)</label>
+                        <input type="range" x-model="params.softwareLicenses" min="0" max="3000" step="50" x-tooltip="'softwareLicenses'">
+                        <input type="number" x-model="params.softwareLicenses" class="param-input" x-tooltip="'softwareLicenses'">
+                    </div>
+                    
+                    <div class="param-group">
+                        <label x-tooltip="'marketing'">Marketing (€/mois)</label>
+                        <input type="range" x-model="params.marketing" min="0" max="5000" step="100" x-tooltip="'marketing'">
+                        <input type="number" x-model="params.marketing" class="param-input" x-tooltip="'marketing'">
+                    </div>
+                    
+                    <div class="param-group">
+                        <label x-tooltip="'insurance'">Assurances (€/mois)</label>
+                        <input type="range" x-model="params.insurance" min="200" max="2000" step="50" x-tooltip="'insurance'">
+                        <input type="number" x-model="params.insurance" class="param-input" x-tooltip="'insurance'">
+                    </div>
+                    
+                    <div class="param-group">
+                        <label x-tooltip="'supplies'">Fournitures (€/mois)</label>
+                        <input type="range" x-model="params.supplies" min="0" max="2000" step="50" x-tooltip="'supplies'">
+                        <input type="number" x-model="params.supplies" class="param-input" x-tooltip="'supplies'">
+                    </div>
+                    
+                    <div class="param-group">
+                        <label x-tooltip="'utilities'">Énergie/Utilities (€/mois)</label>
+                        <input type="range" x-model="params.utilities" min="0" max="2000" step="50" x-tooltip="'utilities'">
+                        <input type="number" x-model="params.utilities" class="param-input" x-tooltip="'utilities'">
+                    </div>
+
+                    <h4>🔒 Conformité Réglementaire</h4>
+
+                    <div class="param-group" :class="[getParameterValidationClass('qualiopiInitialCost'), {'has-validation': getParameterValidationMessage('qualiopiInitialCost')}]">
+                        <label x-tooltip="'qualiopiInitialCost'">Certification Qualiopi initiale (€)</label>
+                        <input type="range" x-model="params.qualiopiInitialCost" min="0" max="50000" step="1000" x-tooltip="'qualiopiInitialCost'">
+                        <input type="number" x-model="params.qualiopiInitialCost" class="param-input" x-tooltip="'qualiopiInitialCost'">
+                        <div class="validation-message" 
+                             :class="{'error': !parameterValidation.qualiopiInitialCost?.valid, 'warning': parameterValidation.qualiopiInitialCost?.warning}"
+                             x-show="getParameterValidationMessage('qualiopiInitialCost')"
+                             x-text="getParameterValidationMessage('qualiopiInitialCost')"></div>
+                    </div>
+
+                    <div class="param-group" :class="[getParameterValidationClass('qualiopiAnnualCost'), {'has-validation': getParameterValidationMessage('qualiopiAnnualCost')}]">
+                        <label x-tooltip="'qualiopiAnnualCost'">Maintenance Qualiopi (€/an)</label>
+                        <input type="range" x-model="params.qualiopiAnnualCost" min="0" max="25000" step="500" x-tooltip="'qualiopiAnnualCost'">
+                        <input type="number" x-model="params.qualiopiAnnualCost" class="param-input" x-tooltip="'qualiopiAnnualCost'">
+                        <div class="validation-message" 
+                             :class="{'error': !parameterValidation.qualiopiAnnualCost?.valid, 'warning': parameterValidation.qualiopiAnnualCost?.warning}"
+                             x-show="getParameterValidationMessage('qualiopiAnnualCost')"
+                             x-text="getParameterValidationMessage('qualiopiAnnualCost')"></div>
+                    </div>
+
+                    <div class="param-group" :class="[getParameterValidationClass('auditCosts'), {'has-validation': getParameterValidationMessage('auditCosts')}]">
+                        <label x-tooltip="'auditCosts'">Audits & Contrôles (€/an)</label>
+                        <input type="range" x-model="params.auditCosts" min="0" max="20000" step="500" x-tooltip="'auditCosts'">
+                        <input type="number" x-model="params.auditCosts" class="param-input" x-tooltip="'auditCosts'">
+                        <div class="validation-message" 
+                             :class="{'error': !parameterValidation.auditCosts?.valid, 'warning': parameterValidation.auditCosts?.warning}"
+                             x-show="getParameterValidationMessage('auditCosts')"
+                             x-text="getParameterValidationMessage('auditCosts')"></div>
+                    </div>
+
+                    <div class="param-group" :class="[getParameterValidationClass('qualityAssuranceCosts'), {'has-validation': getParameterValidationMessage('qualityAssuranceCosts')}]">
+                        <label x-tooltip="'qualityAssuranceCosts'">Assurance Qualité (€/an)</label>
+                        <input type="range" x-model="params.qualityAssuranceCosts" min="0" max="15000" step="300" x-tooltip="'qualityAssuranceCosts'">
+                        <input type="number" x-model="params.qualityAssuranceCosts" class="param-input" x-tooltip="'qualityAssuranceCosts'">
+                        <div class="validation-message" 
+                             :class="{'error': !parameterValidation.qualityAssuranceCosts?.valid, 'warning': parameterValidation.qualityAssuranceCosts?.warning}"
+                             x-show="getParameterValidationMessage('qualityAssuranceCosts')"
+                             x-text="getParameterValidationMessage('qualityAssuranceCosts')"></div>
+                    </div>
+
+                    <div class="param-group" :class="[getParameterValidationClass('legalComplianceCosts'), {'has-validation': getParameterValidationMessage('legalComplianceCosts')}]">
+                        <label x-tooltip="'legalComplianceCosts'">Conformité Juridique (€/an)</label>
+                        <input type="range" x-model="params.legalComplianceCosts" min="0" max="10000" step="200" x-tooltip="'legalComplianceCosts'">
+                        <input type="number" x-model="params.legalComplianceCosts" class="param-input" x-tooltip="'legalComplianceCosts'">
+                        <div class="validation-message" 
+                             :class="{'error': !parameterValidation.legalComplianceCosts?.valid, 'warning': parameterValidation.legalComplianceCosts?.warning}"
+                             x-show="getParameterValidationMessage('legalComplianceCosts')"
+                             x-text="getParameterValidationMessage('legalComplianceCosts')"></div>
+                    </div>
+
+                </div>
+                
+                <div x-show="activeTab === 'hypotheses'" class="tab-panel">
+                    <h3>Hypothèses de Simulation</h3>
+                    
+                    <div class="param-group">
+                        <label x-tooltip="'initialCapital'">Capital initial (€)</label>
+                        <input type="range" x-model="params.initialCapital" min="0" max="500000" step="5000" x-tooltip="'initialCapital'">
+                        <input type="number" x-model="params.initialCapital" class="param-input" x-tooltip="'initialCapital'">
+                    </div>
+                    
+                    <div class="param-group">
+                        <label x-tooltip="'rentFreeMonths'">Mois sans loyer (début)</label>
+                        <input type="range" x-model="params.rentFreeMonths" min="0" max="60" step="1" x-tooltip="'rentFreeMonths'">
+                        <input type="number" x-model="params.rentFreeMonths" class="param-input" x-tooltip="'rentFreeMonths'">
+                    </div>
+                    
+                    <div class="param-group" :class="[getParameterValidationClass('studentsMarch'), {'has-validation': getParameterValidationMessage('studentsMarch')}]">
+                        <label x-tooltip="'studentsMarch'">Étudiants recrutés (Mars)</label>
+                        <input type="range" x-model="params.studentsMarch" min="0" max="50" step="1" x-tooltip="'studentsMarch'">
+                        <input type="number" x-model="params.studentsMarch" class="param-input" x-tooltip="'studentsMarch'">
+                        <div class="validation-message" 
+                             :class="{'error': !parameterValidation.studentsMarch?.valid, 'warning': parameterValidation.studentsMarch?.warning}"
+                             x-show="getParameterValidationMessage('studentsMarch')"
+                             x-text="getParameterValidationMessage('studentsMarch')"></div>
+                    </div>
+                    
+                    <div class="param-group">
+                        <label x-tooltip="'studentsSeptember'">Étudiants recrutés (Septembre)</label>
+                        <input type="range" x-model="params.studentsSeptember" min="0" max="50" step="1" x-tooltip="'studentsSeptember'">
+                        <input type="number" x-model="params.studentsSeptember" class="param-input" x-tooltip="'studentsSeptember'">
+                    </div>
+                    
+                    <div class="param-group">
+                        <label x-tooltip="'retentionRate'">Taux rétention étudiants (%)</label>
+                        <input type="range" x-model="params.retentionRate" min="70" max="100" step="1" x-tooltip="'retentionRate'">
+                        <input type="number" x-model="params.retentionRate" class="param-input" x-tooltip="'retentionRate'">
+                    </div>
+                    
+                    <div class="param-group">
+                        <label x-tooltip="'annualGrowth'">Croissance annuelle (%)</label>
+                        <input type="range" x-model="params.annualGrowth" min="-10" max="30" step="1" x-tooltip="'annualGrowth'">
+                        <input type="number" x-model="params.annualGrowth" class="param-input" x-tooltip="'annualGrowth'">
+                    </div>
+                    
+                    <div class="param-group">
+                        <label x-tooltip="'inflation'">Inflation (%)</label>
+                        <input type="range" x-model="params.inflation" min="0" max="10" step="0.5" x-tooltip="'inflation'">
+                        <input type="number" x-model="params.inflation" class="param-input" step="0.5" x-tooltip="'inflation'">
+                    </div>
+                    
+                    <div class="param-group">
+                        <label x-tooltip="'paymentDelay'">Délai paiement (jours)</label>
+                        <input type="range" x-model="params.paymentDelay" min="0" max="90" step="5" x-tooltip="'paymentDelay'">
+                        <input type="number" x-model="params.paymentDelay" class="param-input" x-tooltip="'paymentDelay'">
+                    </div>
+                    
+                    <div class="param-group">
+                        <label x-tooltip="'permanentTeachers'">Professeurs permanents (initial)</label>
+                        <input type="range" x-model="params.permanentTeachers" min="0" max="20" step="1" x-tooltip="'permanentTeachers'">
+                        <input type="number" x-model="params.permanentTeachers" class="param-input" x-tooltip="'permanentTeachers'">
+                    </div>
+                    
+                    <div class="param-group">
+                        <label x-tooltip="'teacherRecruitmentInterval'">Recrutement prof tous les X mois (0=jamais)</label>
+                        <input type="range" x-model="params.teacherRecruitmentInterval" min="0" max="60" step="3" x-tooltip="'teacherRecruitmentInterval'">
+                        <input type="number" x-model="params.teacherRecruitmentInterval" class="param-input" x-tooltip="'teacherRecruitmentInterval'">
+                    </div>
+                    
+                    <div class="param-group">
+                        <label x-tooltip="'adminStaff'">Personnel administratif (initial)</label>
+                        <input type="range" x-model="params.adminStaff" min="0" max="10" step="1" x-tooltip="'adminStaff'">
+                        <input type="number" x-model="params.adminStaff" class="param-input" x-tooltip="'adminStaff'">
+                    </div>
+                    
+                    <div class="param-group">
+                        <label x-tooltip="'adminRecruitmentInterval'">Recrutement admin tous les X mois (0=jamais)</label>
+                        <input type="range" x-model="params.adminRecruitmentInterval" min="0" max="60" step="6" x-tooltip="'adminRecruitmentInterval'">
+                        <input type="number" x-model="params.adminRecruitmentInterval" class="param-input" x-tooltip="'adminRecruitmentInterval'">
+                    </div>
+                    
+                    <div class="param-group">
+                        <label x-tooltip="'maxCapacity'">Capacité max étudiants</label>
+                        <input type="range" x-model="params.maxCapacity" min="50" max="500" step="10" x-tooltip="'maxCapacity'">
+                        <input type="number" x-model="params.maxCapacity" class="param-input" x-tooltip="'maxCapacity'">
+                    </div>
+                </div>
+                
+                <div x-show="activeTab === 'fiscalite'" class="tab-panel">
+                    <h3>Paramètres Fiscaux</h3>
+                    
+                    <div class="param-group">
+                        <label x-tooltip="'socialCharges'">Charges sociales (%)</label>
+                        <input type="range" x-model="params.socialCharges" min="35" max="50" step="1" x-tooltip="'socialCharges'">
+                        <input type="number" x-model="params.socialCharges" class="param-input" x-tooltip="'socialCharges'">
+                    </div>
+                    
+                    <div class="param-group">
+                        <label x-tooltip="'reducedCorpTax'">IS taux réduit (%)</label>
+                        <input type="range" x-model="params.reducedCorpTax" min="10" max="20" step="1" x-tooltip="'reducedCorpTax'">
+                        <input type="number" x-model="params.reducedCorpTax" class="param-input" x-tooltip="'reducedCorpTax'">
+                    </div>
+                    
+                    <div class="param-group">
+                        <label x-tooltip="'normalCorpTax'">IS taux normal (%)</label>
+                        <input type="range" x-model="params.normalCorpTax" min="20" max="35" step="1" x-tooltip="'normalCorpTax'">
+                        <input type="number" x-model="params.normalCorpTax" class="param-input" x-tooltip="'normalCorpTax'">
+                    </div>
+                    
+                    <div class="param-group">
+                        <label x-tooltip="'cfe'">CFE annuelle (€)</label>
+                        <input type="range" x-model="params.cfe" min="0" max="5000" step="100" x-tooltip="'cfe'">
+                        <input type="number" x-model="params.cfe" class="param-input" x-tooltip="'cfe'">
+                    </div>
+                </div>
+                
+            </div>
+            
+            <div class="sidebar-actions">
+                <!-- Scenario Management Section -->
+                <div class="scenario-management">
+                    <h3>Scénarios Sauvegardés</h3>
+                    
+                    <!-- Save Scenario Button -->
+                    <button @click="showSaveScenarioForm()" class="btn-primary" x-show="!showSaveScenarioInput" x-tooltip="'saveScenario'">
+                        💾 Sauvegarder ce scénario
+                    </button>
+                    
+                    <!-- Save Scenario Form -->
+                    <div x-show="showSaveScenarioInput" class="save-scenario-form">
+                        <input 
+                            type="text" 
+                            x-model="newScenarioName" 
+                            placeholder="Nom du scénario..."
+                            @keydown.enter="saveNewScenario()"
+                            @keydown.escape="hideSaveScenarioForm()"
+                        >
+                        <div class="save-scenario-actions">
+                            <button @click="saveNewScenario()" class="btn-primary btn-small">Sauvegarder</button>
+                            <button @click="hideSaveScenarioForm()" class="btn-secondary btn-small">Annuler</button>
+                        </div>
+                    </div>
+                    
+                    <!-- Scenario List -->
+                    <div class="scenario-list">
+                        <template x-for="scenario in savedScenarios" :key="scenario.key">
+                            <div class="scenario-item">
+                                <div class="scenario-info">
+                                    <span class="scenario-name" x-text="scenario && scenario.name ? scenario.name : 'Scénario'"></span>
+                                    <span class="scenario-type" x-show="scenario.isDefault">par défaut</span>
+                                </div>
+                                <div class="scenario-actions">
+                                    <button @click="loadSavedScenario(scenario.key)" class="btn-load" x-tooltip="'loadScenario'">
+                                        ⬇️
+                                    </button>
+                                    <button @click="deleteScenario(scenario.key)" class="btn-delete" x-tooltip="'deleteScenario'">
+                                        🗑️
+                                    </button>
+                                </div>
+                            </div>
+                        </template>
+                        
+                        <!-- Empty State -->
+                        <div x-show="savedScenarios.length === 0" class="empty-scenarios">
+                            <p>Aucun scénario sauvegardé</p>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </aside>
+        
+        <main class="main-content">
+            <nav class="view-selector">
+                <button @click="activeView = 'dashboard'" :class="{'active': activeView === 'dashboard'}" x-tooltip="'viewDashboard'">Tableau de Bord</button>
+                <button @click="activeView = 'cashflow'" :class="{'active': activeView === 'cashflow'}" x-tooltip="'viewCashflow'">Trésorerie</button>
+                <button @click="activeView = 'pnl'" :class="{'active': activeView === 'pnl'}" x-tooltip="'viewPnl'">Compte de Résultat</button>
+                <button @click="activeView = 'students'" :class="{'active': activeView === 'students'}" x-tooltip="'viewStudents'">Effectifs</button>
+                <button @click="activeView = 'sensitivity'" :class="{'active': activeView === 'sensitivity'}" x-tooltip="'viewSensitivity'">Analyse Sensibilité</button>
+                <button @click="activeView = 'ratios'" :class="{'active': activeView === 'ratios'}" x-tooltip="'viewRatios'">Ratios Financiers</button>
+                <button @click="activeView = 'comparaison'" :class="{'active': activeView === 'comparaison'}" x-tooltip="'viewComparison'">📊 Comparaison</button>
+            </nav>
+            
+            <!-- Loading indicator -->
+            <div x-show="isCalculating" class="loading-indicator">
+                <div class="loading-spinner"></div>
+                <p>Recalcul en cours...</p>
+            </div>
+            
+            <div class="view-content" :class="{'calculating': isCalculating}">
+                <div x-show="activeView === 'dashboard'" class="dashboard-view">
+                    <div class="kpi-grid">
+                        <div class="kpi-card" x-tooltip="'currentCash'">
+                            <h4>Trésorerie Actuelle</h4>
+                            <p class="kpi-value" :class="{'negative': currentCash < 0}" x-text="formatCurrency(currentCash)"></p>
+                        </div>
+                        <div class="kpi-card" x-tooltip="'totalStudents'">
+                            <h4>Nombre d'Étudiants</h4>
+                            <p class="kpi-value" x-text="totalStudents === null ? '...' : totalStudents"></p>
+                        </div>
+                        <div class="kpi-card" x-tooltip="'annualRevenue'">
+                            <h4>Revenus Annuels Projetés</h4>
+                            <p class="kpi-value" x-text="formatCurrency(monthlyRevenue === null ? null : monthlyRevenue * 12)"></p>
+                        </div>
+                        <div class="kpi-card" x-tooltip="'monthlyExpenses'">
+                            <h4>Charges Mensuelles</h4>
+                            <p class="kpi-value" x-text="formatCurrency(monthlyExpenses)"></p>
+                        </div>
+                        <div class="kpi-card" x-tooltip="'breakEvenPoint'" style="grid-column: span 2;">
+                            <h4>Analyse Points Morts</h4>
+                            <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 0.5rem; font-size: 0.85rem;">
+                                <div>
+                                    <strong>Trésorerie:</strong> <span x-text="breakEvenPoint"></span>
+                                </div>
+                                <div>
+                                    <strong>Opérationnel:</strong> <span x-text="operationalBreakEven"></span>
+                                </div>
+                                <div>
+                                    <strong>Nb Étudiants:</strong> <span x-text="studentBreakEven"></span>
+                                </div>
+                                <div>
+                                    <strong>Durable:</strong> <span x-text="sustainableBreakEven"></span>
+                                </div>
+                            </div>
+                        </div>
+                        <div class="kpi-card" x-tooltip="'netMargin'">
+                            <h4>Marge Nette</h4>
+                            <p class="kpi-value" :class="{'negative': netMargin !== null && netMargin < 0}" x-text="netMargin === null ? '...' : netMargin.toFixed(1) + '%'"></p>
+                        </div>
+                    </div>
+                    
+                    <div style="margin: 1.5rem 0; text-align: center;">
+                        <button @click="toggleAdvancedMetrics()" class="btn btn-secondary" style="padding: 0.75rem 1.5rem;">
+                            <span x-text="showAdvancedMetrics ? '📊 Masquer Métriques Avancées' : '📈 Afficher Métriques Avancées'"></span>
+                        </button>
+                    </div>
+                    
+                    <div x-show="showAdvancedMetrics" class="advanced-metrics-section" x-transition>
+                        <h3 style="margin-bottom: 1rem; color: var(--primary-color);">📊 Intelligence d'Affaires Avancée</h3>
+                        
+                        <div class="kpi-grid advanced-kpis">
+                            <div class="kpi-card advanced" x-tooltip="'customerAcquisitionCost'">
+                                <h4>💰 Coût d'Acquisition Client</h4>
+                                <p class="kpi-value" x-text="formatKPI(getLatestKPI('customerAcquisitionCost'), 'currency')"></p>
+                                <div class="kpi-subtitle">CAC par étudiant</div>
+                            </div>
+                            <div class="kpi-card advanced" x-tooltip="'studentsPerStaff'">
+                                <h4>👥 Étudiants par Staff</h4>
+                                <p class="kpi-value" x-text="formatKPI(getLatestKPI('studentsPerStaff'))"></p>
+                                <div class="kpi-subtitle">Efficacité opérationnelle</div>
+                            </div>
+                            <div class="kpi-card advanced" x-tooltip="'revenuePerStudent'">
+                                <h4>💶 Revenue par Étudiant</h4>
+                                <p class="kpi-value" x-text="formatKPI(getLatestKPI('revenuePerStudent'), 'currency')"></p>
+                                <div class="kpi-subtitle">ARPU mensuel</div>
+                            </div>
+                            <div class="kpi-card advanced" x-tooltip="'grossMargin'">
+                                <h4>📈 Marge Brute</h4>
+                                <p class="kpi-value" :class="{'negative': getLatestKPI('grossMargin') < 0}" x-text="formatKPI(getLatestKPI('grossMargin'), 'percentage')"></p>
+                                <div class="kpi-subtitle">Rentabilité brute</div>
+                            </div>
+                            <div class="kpi-card advanced" x-tooltip="'burnRate'">
+                                <h4>🔥 Burn Rate</h4>
+                                <p class="kpi-value" :class="{'negative': getLatestKPI('burnRate') > 0}" x-text="formatKPI(getLatestKPI('burnRate'), 'currency')"></p>
+                                <div class="kpi-subtitle">Consommation mensuelle</div>
+                            </div>
+                            <div class="kpi-card advanced" x-tooltip="'runway'">
+                                <h4>🛡️ Runway</h4>
+                                <p class="kpi-value" :class="{'warning': getLatestKPI('runwayMonths') < 12}" x-text="Math.round(getLatestKPI('runwayMonths')) + ' mois'"></p>
+                                <div class="kpi-subtitle">Autonomie financière</div>
+                            </div>
+                            <div class="kpi-card advanced" x-tooltip="'studentGrowthRate'">
+                                <h4>🎓 Croissance Étudiants</h4>
+                                <p class="kpi-value" :class="{'positive': getLatestKPI('studentGrowthRate') > 0}" x-text="formatKPI(getLatestKPI('studentGrowthRate'), 'percentage')"></p>
+                                <div class="kpi-subtitle">YoY croissance</div>
+                            </div>
+                            <div class="kpi-card advanced" x-tooltip="'apprenticeshipFundingRatio'">
+                                <h4>🏢 Part OPCO</h4>
+                                <p class="kpi-value" x-text="formatKPI(getLatestKPI('apprenticeshipFundingRatio'), 'percentage')"></p>
+                                <div class="kpi-subtitle">Financement alternance</div>
+                            </div>
+                        </div>
+                        
+                        <div style="margin-top: 1.5rem; padding: 1rem; background: var(--bg-tertiary); border-radius: 0.5rem;">
+                            <h4 style="margin-bottom: 0.5rem;">💡 Insights Clés</h4>
+                            <div style="font-size: 0.9rem; color: var(--text-secondary);">
+                                <div x-show="getLatestKPI('customerAcquisitionCost') > 1000">
+                                    ⚠️ CAC élevé - Optimiser les canaux d'acquisition
+                                </div>
+                                <div x-show="getLatestKPI('runwayMonths') < 6">
+                                    🚨 Runway critique - Augmenter les revenus ou réduire les coûts
+                                </div>
+                                <div x-show="getLatestKPI('grossMargin') > 60">
+                                    ✅ Excellente marge brute - Modèle économique solide
+                                </div>
+                                <div x-show="getLatestKPI('studentsPerStaff') < 10">
+                                    📊 Optimisation possible - Ratio étudiants/staff peut être amélioré
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                    
+                    <div class="alerts" x-show="alerts.length > 0">
+                        <h3>Alertes</h3>
+                        <template x-for="alert in alerts">
+                            <div class="alert" :class="[alert.type, {'clickable': alert.clickable}]" @click="alert.clickable ? handleValidationAlertClick(alert) : null">
+                                <span x-text="alert.message"></span>
+                                <span x-show="alert.clickable" class="click-indicator">👆</span>
+                            </div>
+                        </template>
+                    </div>
+                    
+                    <div class="chart-container">
+                        <canvas id="dashboardChart"></canvas>
+                    </div>
+                </div>
+                
+                <div x-show="activeView === 'cashflow'" class="cashflow-view">
+                    <div class="chart-controls">
+                        <button @click="zoomLevel = 'year'" x-tooltip="'zoomYear'">Année</button>
+                        <button @click="zoomLevel = 'semester'" x-tooltip="'zoomSemester'">Semestre</button>
+                        <button @click="zoomLevel = 'month'" x-tooltip="'zoomMonth'">Mois</button>
+                    </div>
+                    <div class="chart-container">
+                        <canvas id="cashflowChart"></canvas>
+                    </div>
+                </div>
+                
+                <div x-show="activeView === 'pnl'" class="pnl-view">
+                    <div class="table-container">
+                        <table class="financial-table">
+                            <thead>
+                                <tr>
+                                    <th>Période</th>
+                                    <th>Revenus</th>
+                                    <th>Charges</th>
+                                    <th>EBITDA</th>
+                                    <th>Résultat Net</th>
+                                    <th>Cumul</th>
+                                </tr>
+                            </thead>
+                            <tbody>
+                                <template x-for="row in pnlData">
+                                    <tr>
+                                        <td x-text="row.period"></td>
+                                        <td x-text="formatCurrency(row.revenue)"></td>
+                                        <td x-text="formatCurrency(row.expenses)"></td>
+                                        <td x-text="formatCurrency(row.ebitda)"></td>
+                                        <td :class="{'negative': row.netIncome < 0}" x-text="formatCurrency(row.netIncome)"></td>
+                                        <td :class="{'negative': row.cumulative < 0}" x-text="formatCurrency(row.cumulative)"></td>
+                                    </tr>
+                                </template>
+                            </tbody>
+                        </table>
+                    </div>
+                    <div class="chart-container">
+                        <canvas id="pnlChart"></canvas>
+                    </div>
+                </div>
+                
+                <div x-show="activeView === 'students'" class="students-view">
+                    <div class="charts-row">
+                        <div class="chart-container">
+                            <canvas id="studentsChart"></canvas>
+                        </div>
+                        <div class="chart-container">
+                            <canvas id="staffChart"></canvas>
+                        </div>
+                    </div>
+                    <div class="stats-grid">
+                        <div class="stat-card" x-tooltip="'fillRate'">
+                            <h4>Taux de Remplissage</h4>
+                            <p x-text="fillRate.toFixed(1) + '%'"></p>
+                        </div>
+                        <div class="stat-card" x-tooltip="'cac'">
+                            <h4>Coût d'Acquisition</h4>
+                            <p x-text="formatCurrency(cac)"></p>
+                        </div>
+                        <div class="stat-card" x-tooltip="'ltv'">
+                            <h4>Valeur Vie Client</h4>
+                            <p x-text="formatCurrency(ltv)"></p>
+                        </div>
+                        <div class="stat-card" x-show="simulationData && simulationData.staffData" x-tooltip="'studentTeacherRatio'">
+                            <h4>Ratio Étudiants/Enseignant</h4>
+                            <p x-text="getCurrentStudentTeacherRatio()"></p>
+                        </div>
+                        <div class="stat-card" x-show="simulationData && simulationData.staffData" x-tooltip="'totalStaff'">
+                            <h4>Personnel Total</h4>
+                            <p x-text="getCurrentTotalStaff()"></p>
+                        </div>
+                        <div class="stat-card" x-show="simulationData && simulationData.staffData" x-tooltip="'teachingFTE'">
+                            <h4>ETP Enseignement</h4>
+                            <p x-text="getCurrentTeachingFTE()"></p>
+                        </div>
+                        <div class="stat-card" x-show="simulationData && simulationData.studentData" x-tooltip="'studentGrowthRate'">
+                            <h4>Croissance Annuelle</h4>
+                            <p x-text="getStudentGrowthRate()"></p>
+                        </div>
+                        <div class="stat-card" x-show="simulationData && simulationData.studentData" x-tooltip="'capacityUtilization'">
+                            <h4>Utilisation Capacité</h4>
+                            <p x-text="getCapacityUtilization()"></p>
+                        </div>
+                        <div class="stat-card" x-show="simulationData && simulationData.staffData" x-tooltip="'teacherStudentTrend'">
+                            <h4>Tendance Ratio Prof/Étu</h4>
+                            <p x-text="getTeacherToStudentTrend()"></p>
+                        </div>
+                        <div class="stat-card" x-show="simulationData && simulationData.staffData" x-tooltip="'staffProductivity'">
+                            <h4>Productivité/Personnel</h4>
+                            <p x-text="getStaffProductivity()"></p>
+                        </div>
+                        <div class="stat-card" x-show="simulationData && simulationData.studentData" x-tooltip="'monthsToCapacity'">
+                            <h4>Mois jusqu'à 95% Capacité</h4>
+                            <p x-text="getMonthsToCapacity()"></p>
+                        </div>
+                        <div class="stat-card" x-show="simulationData && simulationData.studentData" x-tooltip="'dropoutRate'">
+                            <h4>Taux Décrochage Mensuel</h4>
+                            <p x-text="getDropoutRate()"></p>
+                        </div>
+                    </div>
+                </div>
+                
+                <div x-show="activeView === 'sensitivity'" class="sensitivity-view">
+                    <div class="sensitivity-header">
+                        <h3>Analyse de Sensibilité</h3>
+                        <p class="description">Évaluez l'impact des variations de paramètres sur la performance financière de votre école. Sélectionnez une variable et observez comment des changements de ±30% affectent votre trésorerie finale et votre ROI.</p>
+                    </div>
+                    
+                    <div class="sensitivity-controls">
+                        <div class="variable-selection">
+                            <label>Variable à analyser:</label>
+                            <select x-model="sensitivityVariable" class="sensitivity-select">
+                                <optgroup label="Revenus">
+                                    <option value="tuitionFee">Frais de scolarité (€/semestre)</option>
+                                    <option value="roomRental">VAE (€/mois)</option>
+                                    <option value="apprenticeshipTax">Taxe d'apprentissage (€/an)</option>
+                                </optgroup>
+                                <optgroup label="Charges Personnel">
+                                    <option value="teacherSalary">Salaire moyen professeur (€/mois)</option>
+                                    <option value="adminSalary">Salaire moyen administratif (€/mois)</option>
+                                    <option value="externalTeacherRate">Taux professeurs externes (€/h)</option>
+                                    <option value="externalHours">Heures externes par mois</option>
+                                </optgroup>
+                                <optgroup label="Charges Fixes">
+                                    <option value="rent">Loyer mensuel (€)</option>
+                                    <option value="itEquipment">Équipement IT (€/mois)</option>
+                                    <option value="softwareLicenses">Licences logicielles (€/mois)</option>
+                                    <option value="marketing">Marketing (€/mois)</option>
+                                    <option value="insurance">Assurances (€/mois)</option>
+                                    <option value="supplies">Fournitures (€/mois)</option>
+                                    <option value="utilities">Énergie/Utilities (€/mois)</option>
+                                </optgroup>
+                                <optgroup label="Hypothèses Business">
+                                    <option value="studentsMarch">Étudiants recrutés en Mars</option>
+                                    <option value="studentsSeptember">Étudiants recrutés en Septembre</option>
+                                    <option value="retentionRate">Taux de rétention étudiants (%)</option>
+                                    <option value="annualGrowth">Croissance annuelle (%)</option>
+                                    <option value="inflation">Inflation (%)</option>
+                                    <option value="paymentDelay">Délai de paiement (jours)</option>
+                                    <option value="maxCapacity">Capacité maximale étudiants</option>
+                                </optgroup>
+                                <optgroup label="Variables Composites">
+                                    <option value="students">Recrutement total (Mars + Sept)</option>
+                                    <option value="costs">Ensemble des coûts variables</option>
+                                </optgroup>
+                            </select>
+                            <button @click="runSensitivityAnalysis()" class="btn-analyze" :disabled="isCalculating">
+                                <span x-show="!isCalculating">🔍 Analyser l'Impact</span>
+                                <span x-show="isCalculating">⏳ Analyse en cours...</span>
+                            </button>
+                        </div>
+                        
+                        <div class="analysis-explanation" x-show="sensitivityVariable">
+                            <div class="explanation-card">
+                                <h4>📊 Variable sélectionnée</h4>
+                                <p x-text="getSensitivityDescription(sensitivityVariable)"></p>
+                                <div class="current-value">
+                                    <strong>Valeur actuelle: </strong>
+                                    <span x-text="getSensitivityCurrentValue(sensitivityVariable)"></span>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                    
+                    <div class="chart-container">
+                        <canvas id="sensitivityChart"></canvas>
+                    </div>
+                    
+                    <div class="monte-carlo-section">
+                        <div class="monte-carlo-header">
+                            <h4>🎲 Simulation Monte Carlo</h4>
+                            <p class="monte-carlo-description">
+                                Testez 1000 scénarios aléatoires avec des variations simultanées sur plusieurs paramètres clés. 
+                                Cette analyse vous donne une vision probabiliste des risques et opportunités.
+                            </p>
+                        </div>
+                        
+                        <div class="monte-carlo-controls">
+                            <button @click="runMonteCarlo()" class="btn-monte-carlo" :disabled="isCalculating">
+                                <span x-show="!isCalculating">🎲 Lancer Simulation Monte Carlo</span>
+                                <span x-show="isCalculating">⏳ Simulation en cours...</span>
+                            </button>
+                        </div>
+                        
+                        <div x-show="monteCarloResults" class="monte-carlo-results">
+                            <h5>📈 Résultats de la Simulation</h5>
+                            <div class="results-grid">
+                                <div class="result-card success" x-show="monteCarloResults?.successRate >= 70">
+                                    <div class="result-icon">✅</div>
+                                    <div class="result-content">
+                                        <div class="result-value" x-text="monteCarloResults?.successRate.toFixed(1) + '%'"></div>
+                                        <div class="result-label">Probabilité de succès</div>
+                                        <div class="result-interpretation">Excellent! Votre modèle est robuste.</div>
+                                    </div>
+                                </div>
+                                <div class="result-card warning" x-show="monteCarloResults?.successRate >= 40 && monteCarloResults?.successRate < 70">
+                                    <div class="result-icon">⚠️</div>
+                                    <div class="result-content">
+                                        <div class="result-value" x-text="monteCarloResults?.successRate.toFixed(1) + '%'"></div>
+                                        <div class="result-label">Probabilité de succès</div>
+                                        <div class="result-interpretation">Attention: modèle à optimiser.</div>
+                                    </div>
+                                </div>
+                                <div class="result-card danger" x-show="monteCarloResults?.successRate < 40">
+                                    <div class="result-icon">🚨</div>
+                                    <div class="result-content">
+                                        <div class="result-value" x-text="monteCarloResults?.successRate.toFixed(1) + '%'"></div>
+                                        <div class="result-label">Probabilité de succès</div>
+                                        <div class="result-interpretation">Risque élevé: révision nécessaire.</div>
+                                    </div>
+                                </div>
+                                
+                                <div class="result-card">
+                                    <div class="result-icon">💰</div>
+                                    <div class="result-content">
+                                        <div class="result-value" x-text="formatCurrency(monteCarloResults?.median)"></div>
+                                        <div class="result-label">Trésorerie médiane (scénario typique)</div>
+                                    </div>
+                                </div>
+                                
+                                <div class="result-card">
+                                    <div class="result-icon">📉</div>
+                                    <div class="result-content">
+                                        <div class="result-value" x-text="formatCurrency(monteCarloResults?.percentile5)"></div>
+                                        <div class="result-label">Pire cas (5% des scénarios)</div>
+                                    </div>
+                                </div>
+                                
+                                <div class="result-card">
+                                    <div class="result-icon">📈</div>
+                                    <div class="result-content">
+                                        <div class="result-value" x-text="formatCurrency(monteCarloResults?.percentile95)"></div>
+                                        <div class="result-label">Meilleur cas (5% des scénarios)</div>
+                                    </div>
+                                </div>
+                            </div>
+                            
+                            <div class="monte-carlo-insights">
+                                <div class="insight-card" x-show="monteCarloResults?.successRate < 50">
+                                    <h6>💡 Recommandations</h6>
+                                    <ul>
+                                        <li>Augmentez les frais de scolarité ou le recrutement</li>
+                                        <li>Réduisez les coûts fixes (loyer, marketing)</li>
+                                        <li>Améliorez le taux de rétention étudiants</li>
+                                        <li>Diversifiez les sources de revenus (VAE, taxe apprentissage)</li>
+                                    </ul>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+                
+                <div x-show="activeView === 'ratios'" class="ratios-view">
+                    <div class="ratios-grid">
+                        <div class="ratio-card" x-tooltip="'liquidityRatio'">
+                            <h4>Ratio de Liquidité</h4>
+                            <div class="ratio-bar">
+                                <div class="ratio-fill" :style="`width: ${Math.min(liquidityRatio * 100, 100)}%`"></div>
+                            </div>
+                            <p x-text="liquidityRatio.toFixed(2)"></p>
+                        </div>
+                        <div class="ratio-card" x-tooltip="'debtRatio'">
+                            <h4>Ratio d'Endettement</h4>
+                            <div class="ratio-bar">
+                                <div class="ratio-fill" :style="`width: ${Math.min(debtRatio * 100, 100)}%`"></div>
+                            </div>
+                            <p x-text="debtRatio.toFixed(2)"></p>
+                        </div>
+                        <div class="ratio-card" x-tooltip="'roi'">
+                            <h4>ROI</h4>
+                            <div class="ratio-bar">
+                                <div class="ratio-fill" :style="`width: ${Math.min(roi * 10, 100)}%`"></div>
+                            </div>
+                            <p x-text="roi.toFixed(1) + '%'"></p>
+                        </div>
+                        <div class="ratio-card" x-tooltip="'burnRate'">
+                            <h4>Burn Rate Mensuel</h4>
+                            <p class="big-value" x-text="formatCurrency(burnRate)"></p>
+                        </div>
+                        <div class="ratio-card" x-tooltip="'runway'">
+                            <h4>Runway (mois)</h4>
+                            <p class="big-value" x-text="runway"></p>
+                        </div>
+                    </div>
+                    <div class="chart-container">
+                        <canvas id="ratiosChart"></canvas>
+                    </div>
+                </div>
+
+                <!-- Comparison View -->
+                <div x-show="activeView === 'comparaison'" class="comparison-view">
+                    <div class="comparison-header">
+                        <h2>📊 Comparaison de Scénarios</h2>
+                        <p>Comparez facilement vos scénarios sauvegardés pour prendre les meilleures décisions</p>
+                    </div>
+
+                    <!-- Scenario Selection -->
+                    <div class="scenario-selection">
+                        <div class="scenario-selector">
+                            <h3>Scénario A</h3>
+                            <select x-model="comparisonScenarioA" @change="loadComparisonData()">
+                                <option value="">Sélectionner un scénario...</option>
+                                <option value="current">📝 Paramètres actuels</option>
+                                <template x-for="scenario in savedScenarios" :key="scenario.key">
+                                    <option :value="scenario.key" x-text="scenario && scenario.name ? scenario.name : 'Scénario'"></option>
+                                </template>
+                            </select>
+                        </div>
+
+                        <div class="vs-divider">
+                            <span>⚔️ VS</span>
+                        </div>
+
+                        <div class="scenario-selector">
+                            <h3>Scénario B</h3>
+                            <select x-model="comparisonScenarioB" @change="loadComparisonData()">
+                                <option value="">Sélectionner un scénario...</option>
+                                <option value="current">📝 Paramètres actuels</option>
+                                <template x-for="scenario in savedScenarios" :key="scenario.key">
+                                    <option :value="scenario.key" x-text="scenario && scenario.name ? scenario.name : 'Scénario'"></option>
+                                </template>
+                            </select>
+                        </div>
+                    </div>
+
+                    <!-- Loading State -->
+                    <div x-show="comparisonLoading && comparisonScenarioA && comparisonScenarioB" class="comparison-loading">
+                        <div class="loading-spinner"></div>
+                        <p>Calcul des scénarios en cours...</p>
+                    </div>
+
+                    <!-- Enhanced Comparison Results with Tabs -->
+                    <div x-show="comparisonScenarioA && comparisonScenarioB && !comparisonLoading" class="comparison-results">
+                        
+                        <!-- Tab Navigation -->
+                        <div class="comparison-tabs">
+                            <button @click="comparisonActiveTab = 'overview'" 
+                                    :class="{'active': comparisonActiveTab === 'overview'}" 
+                                    class="tab-button">
+                                📊 Aperçu
+                            </button>
+                            <button @click="comparisonActiveTab = 'charts'; updateComparisonCharts()" 
+                                    :class="{'active': comparisonActiveTab === 'charts'}" 
+                                    class="tab-button">
+                                📈 Graphiques
+                            </button>
+                            <button @click="comparisonActiveTab = 'sensitivity'; $nextTick(() => loadComparisonSensitivity())" 
+                                    :class="{'active': comparisonActiveTab === 'sensitivity'}" 
+                                    class="tab-button">
+                                ⚠️ Sensibilité
+                            </button>
+                            <button @click="comparisonActiveTab = 'timeline'" 
+                                    :class="{'active': comparisonActiveTab === 'timeline'}" 
+                                    class="tab-button">
+                                📅 Timeline
+                            </button>
+                            <button @click="comparisonActiveTab = 'export'" 
+                                    :class="{'active': comparisonActiveTab === 'export'}" 
+                                    class="tab-button">
+                                📤 Export
+                            </button>
+                        </div>
+
+                        <!-- Tab Content -->
+                        <div class="tab-content">
+                            
+                            <!-- Overview Tab -->
+                            <div x-show="comparisonActiveTab === 'overview'" class="tab-panel">
+                                <div class="metrics-dashboard">
+                                    <!-- Financial Metrics Grid -->
+                                    <div class="metrics-section">
+                                        <h3>💰 Métriques Financières</h3>
+                                        <div class="metrics-grid">
+                                            <div class="metric-card">
+                                                <div class="metric-label">Trésorerie Finale</div>
+                                                <div class="metric-values">
+                                                    <span class="value-a" x-text="formatCurrency(comparisonDataA?.finalCash || 0)"></span>
+                                                    <span class="vs">vs</span>
+                                                    <span class="value-b" x-text="formatCurrency(comparisonDataB?.finalCash || 0)"></span>
+                                                </div>
+                                                <div class="metric-diff" x-text="getComparisonDifference('finalCash')" 
+                                                     :class="getComparisonClass('finalCash')"></div>
+                                            </div>
+                                            
+                                            <div class="metric-card">
+                                                <div class="metric-label">ROI (5 ans)</div>
+                                                <div class="metric-values">
+                                                    <span class="value-a" x-text="(comparisonDataA?.roi || 0).toFixed(1) + '%'"></span>
+                                                    <span class="vs">vs</span>
+                                                    <span class="value-b" x-text="(comparisonDataB?.roi || 0).toFixed(1) + '%'"></span>
+                                                </div>
+                                                <div class="metric-diff" x-text="getComparisonDifference('roi')" 
+                                                     :class="getComparisonClass('roi')"></div>
+                                            </div>
+                                            
+                                            <div class="metric-card">
+                                                <div class="metric-label">Point Mort</div>
+                                                <div class="metric-values">
+                                                    <span class="value-a" x-text="comparisonDataA?.breakEvenMonth ? comparisonDataA.breakEvenMonth + ' mois' : 'Non atteint'"></span>
+                                                    <span class="vs">vs</span>
+                                                    <span class="value-b" x-text="comparisonDataB?.breakEvenMonth ? comparisonDataB.breakEvenMonth + ' mois' : 'Non atteint'"></span>
+                                                </div>
+                                                <div class="metric-diff" x-text="getComparisonDifference('breakEvenMonth')" 
+                                                     :class="getComparisonClass('breakEvenMonth')"></div>
+                                            </div>
+                                            
+                                            <div class="metric-card">
+                                                <div class="metric-label">Revenus Totaux</div>
+                                                <div class="metric-values">
+                                                    <span class="value-a" x-text="formatCurrency(comparisonDataA?.totalRevenue || 0)"></span>
+                                                    <span class="vs">vs</span>
+                                                    <span class="value-b" x-text="formatCurrency(comparisonDataB?.totalRevenue || 0)"></span>
+                                                </div>
+                                                <div class="metric-diff" x-text="getComparisonDifference('totalRevenue')" 
+                                                     :class="getComparisonClass('totalRevenue')"></div>
+                                            </div>
+                                        </div>
+                                    </div>
+
+                                    <!-- Student Metrics -->
+                                    <div class="metrics-section">
+                                        <h3>👥 Métriques Étudiants</h3>
+                                        <div class="metrics-grid">
+                                            <div class="metric-card">
+                                                <div class="metric-label">Étudiants Finaux</div>
+                                                <div class="metric-values">
+                                                    <span class="value-a" x-text="comparisonDataA?.totalStudents || 0"></span>
+                                                    <span class="vs">vs</span>
+                                                    <span class="value-b" x-text="comparisonDataB?.totalStudents || 0"></span>
+                                                </div>
+                                                <div class="metric-diff" x-text="getComparisonDifference('totalStudents')" 
+                                                     :class="getComparisonClass('totalStudents')"></div>
+                                            </div>
+                                            
+                                            <div class="metric-card">
+                                                <div class="metric-label">Taux de Remplissage</div>
+                                                <div class="metric-values">
+                                                    <span class="value-a" x-text="(comparisonDataA?.fillRate || 0).toFixed(1) + '%'"></span>
+                                                    <span class="vs">vs</span>
+                                                    <span class="value-b" x-text="(comparisonDataB?.fillRate || 0).toFixed(1) + '%'"></span>
+                                                </div>
+                                                <div class="metric-diff" x-text="getComparisonDifference('fillRate')" 
+                                                     :class="getComparisonClass('fillRate')"></div>
+                                            </div>
+                                            
+                                            <div class="metric-card">
+                                                <div class="metric-label">LTV / CAC Ratio</div>
+                                                <div class="metric-values">
+                                                    <span class="value-a" x-text="(comparisonDataA?.ltvToCacRatio || 0).toFixed(1)"></span>
+                                                    <span class="vs">vs</span>
+                                                    <span class="value-b" x-text="(comparisonDataB?.ltvToCacRatio || 0).toFixed(1)"></span>
+                                                </div>
+                                                <div class="metric-diff" x-text="getComparisonDifference('ltvToCacRatio')" 
+                                                     :class="getComparisonClass('ltvToCacRatio')"></div>
+                                            </div>
+                                            
+                                            <div class="metric-card">
+                                                <div class="metric-label">Burn Rate</div>
+                                                <div class="metric-values">
+                                                    <span class="value-a" x-text="formatCurrency(comparisonDataA?.burnRate || 0)"></span>
+                                                    <span class="vs">vs</span>
+                                                    <span class="value-b" x-text="formatCurrency(comparisonDataB?.burnRate || 0)"></span>
+                                                </div>
+                                                <div class="metric-diff" x-text="getComparisonDifference('burnRate')" 
+                                                     :class="getComparisonClass('burnRate')"></div>
+                                            </div>
+                                        </div>
+                                    </div>
+                                </div>
+                            </div>
+
+                            <!-- Charts Tab -->
+                            <div x-show="comparisonActiveTab === 'charts'" class="tab-panel">
+                                <div class="charts-comparison">
+                                    <h3>📈 Comparaison Visuelle</h3>
+                                    <div class="charts-grid">
+                                        <div class="chart-container">
+                                            <h4>💰 Évolution de la Trésorerie</h4>
+                                            <canvas id="comparisonCashflowChart"></canvas>
+                                        </div>
+                                        <div class="chart-container">
+                                            <h4>👥 Évolution des Étudiants</h4>
+                                            <canvas id="comparisonStudentsChart"></canvas>
+                                        </div>
+                                    </div>
+                                </div>
+                            </div>
+
+                            <!-- Sensitivity Tab -->
+                            <div x-show="comparisonActiveTab === 'sensitivity'" class="tab-panel">
+                                <div class="sensitivity-comparison">
+                                    <h3>⚠️ Analyse de Sensibilité</h3>
+                                    <p>Comparaison des risques et de la sensibilité aux changements de paramètres</p>
+                                    
+                                    <!-- Loading State -->
+                                    <div x-show="comparisonScenarioA && comparisonScenarioB && (!comparisonSensitivityA || !comparisonSensitivityB)" class="sensitivity-loading">
+                                        <div class="loading-spinner"></div>
+                                        <p>Analyse de sensibilité en cours...</p>
+                                        <p class="loading-details">Calcul des risques pour les paramètres clés</p>
+                                    </div>
+                                    
+                                    <!-- No scenarios selected -->
+                                    <div x-show="!comparisonScenarioA || !comparisonScenarioB" class="no-selection-message">
+                                        <div class="message-card">
+                                            <h3>⚠️ Sélection Requise</h3>
+                                            <p>Veuillez d'abord sélectionner deux scénarios à comparer dans l'onglet Aperçu.</p>
+                                        </div>
+                                    </div>
+                                    
+                                    <!-- Sensitivity Results -->
+                                    <div x-show="comparisonSensitivityA && comparisonSensitivityB" class="sensitivity-results">
+                                        <div class="sensitivity-summary">
+                                            <h4>📊 Résumé des Risques</h4>
+                                            <div class="summary-grid">
+                                                <div class="summary-card">
+                                                    <div class="summary-label" x-text="getScenarioDisplayName(comparisonScenarioA)"></div>
+                                                    <div class="risk-indicators">
+                                                        <template x-for="(sensitivity, variable) in comparisonSensitivityA" :key="variable">
+                                                            <div class="risk-indicator">
+                                                                <span class="risk-variable" x-text="sensitivity.variableLabel"></span>
+                                                                <span class="risk-level" :class="getRiskLevelClass(sensitivity.riskLevel)" x-text="sensitivity.riskLevel"></span>
+                                                            </div>
+                                                        </template>
+                                                    </div>
+                                                </div>
+                                                
+                                                <div class="summary-card">
+                                                    <div class="summary-label" x-text="getScenarioDisplayName(comparisonScenarioB)"></div>
+                                                    <div class="risk-indicators">
+                                                        <template x-for="(sensitivity, variable) in comparisonSensitivityB" :key="variable">
+                                                            <div class="risk-indicator">
+                                                                <span class="risk-variable" x-text="sensitivity.variableLabel"></span>
+                                                                <span class="risk-level" :class="getRiskLevelClass(sensitivity.riskLevel)" x-text="sensitivity.riskLevel"></span>
+                                                            </div>
+                                                        </template>
+                                                    </div>
+                                                </div>
+                                            </div>
+                                        </div>
+                                        
+                                        <div class="sensitivity-table">
+                                            <h4>📈 Comparaison Détaillée</h4>
+                                            <table class="sensitivity-comparison-table">
+                                                <thead>
+                                                    <tr>
+                                                        <th>Paramètre</th>
+                                                        <th x-text="getScenarioDisplayName(comparisonScenarioA)">Scénario A</th>
+                                                        <th x-text="getScenarioDisplayName(comparisonScenarioB)">Scénario B</th>
+                                                        <th>Impact Relatif</th>
+                                                        <th>Recommandation</th>
+                                                    </tr>
+                                                </thead>
+                                                <tbody>
+                                                    <template x-for="(sensitivityA, variable) in comparisonSensitivityA" :key="variable">
+                                                        <tr>
+                                                            <td>
+                                                                <strong x-text="sensitivityA.variableLabel"></strong>
+                                                            </td>
+                                                            <td>
+                                                                <div class="sensitivity-cell">
+                                                                    <span class="risk-badge" :class="getRiskLevelClass(sensitivityA.riskLevel)" x-text="sensitivityA.riskLevel"></span>
+                                                                    <span class="impact-value" x-text="formatCurrency(sensitivityA.maxImpact)"></span>
+                                                                </div>
+                                                            </td>
+                                                            <td>
+                                                                <div class="sensitivity-cell">
+                                                                    <span class="risk-badge" :class="getRiskLevelClass(comparisonSensitivityB && comparisonSensitivityB[variable] ? comparisonSensitivityB[variable].riskLevel : 'Erreur')" x-text="comparisonSensitivityB && comparisonSensitivityB[variable] ? comparisonSensitivityB[variable].riskLevel : 'Erreur'"></span>
+                                                                    <span class="impact-value" x-text="formatCurrency(comparisonSensitivityB && comparisonSensitivityB[variable] ? comparisonSensitivityB[variable].maxImpact : 0)"></span>
+                                                                </div>
+                                                            </td>
+                                                            <td>
+                                                                <span class="sensitivity-diff" 
+                                                                      :class="getSensitivityComparison(variable)?.riskComparison || ''"
+                                                                      x-text="getSensitivityComparison(variable)?.comparison || '-'"></span>
+                                                            </td>
+                                                            <td class="recommendation-cell">
+                                                                <template x-if="sensitivityA.riskLevel === 'Très Élevé' || sensitivityA.riskLevel === 'Élevé'">
+                                                                    <span class="recommendation high-risk">⚠️ Surveiller étroitement</span>
+                                                                </template>
+                                                                <template x-if="sensitivityA.riskLevel === 'Modéré'">
+                                                                    <span class="recommendation medium-risk">📊 Contrôler régulièrement</span>
+                                                                </template>
+                                                                <template x-if="sensitivityA.riskLevel === 'Faible'">
+                                                                    <span class="recommendation low-risk">✅ Impact limité</span>
+                                                                </template>
+                                                            </td>
+                                                        </tr>
+                                                    </template>
+                                                </tbody>
+                                            </table>
+                                        </div>
+                                        
+                                        <div class="sensitivity-insights">
+                                            <h4>💡 Insights Clés</h4>
+                                            <div class="insights-grid">
+                                                <div class="insight-card">
+                                                    <h5>🎯 Variables les Plus Critiques</h5>
+                                                    <p>Les frais de scolarité et le nombre d'étudiants ont généralement l'impact le plus important sur la viabilité financière.</p>
+                                                </div>
+                                                <div class="insight-card">
+                                                    <h5>⚖️ Gestion des Risques</h5>
+                                                    <p>Un scénario moins sensible aux variations est généralement plus robuste et prévisible.</p>
+                                                </div>
+                                                <div class="insight-card">
+                                                    <h5>📈 Optimisation</h5>
+                                                    <p>Concentrez-vous sur les paramètres à impact élevé pour maximiser l'amélioration des résultats.</p>
+                                                </div>
+                                            </div>
+                                        </div>
+                                    </div>
+                                </div>
+                            </div>
+
+                            <!-- Timeline Tab -->
+                            <div x-show="comparisonActiveTab === 'timeline'" class="tab-panel">
+                                <div class="timeline-comparison">
+                                    <h3>📅 Évolution Mensuelle</h3>
+                                    <p>Comparaison détaillée mois par mois des deux scénarios</p>
+                                    
+                                    <!-- Timeline Controls -->
+                                    <div class="timeline-controls">
+                                        <div class="view-options">
+                                            <label>
+                                                <input type="radio" name="timelineView" value="year1" x-model="timelineView" checked>
+                                                Année 1 (12 mois)
+                                            </label>
+                                            <label>
+                                                <input type="radio" name="timelineView" value="year2" x-model="timelineView">
+                                                Année 2 (mois 13-24)
+                                            </label>
+                                            <label>
+                                                <input type="radio" name="timelineView" value="all" x-model="timelineView">
+                                                Toute la période (60 mois)
+                                            </label>
+                                        </div>
+                                    </div>
+                                    
+                                    <!-- Timeline Table -->
+                                    <div class="timeline-table-container">
+                                        <table class="timeline-comparison-table">
+                                            <thead>
+                                                <tr>
+                                                    <th rowspan="2">Mois</th>
+                                                    <th colspan="4" x-text="getScenarioDisplayName(comparisonScenarioA)">Scénario A</th>
+                                                    <th colspan="4" x-text="getScenarioDisplayName(comparisonScenarioB)">Scénario B</th>
+                                                    <th colspan="2">Différences</th>
+                                                </tr>
+                                                <tr>
+                                                    <!-- Scenario A headers -->
+                                                    <th>👥 Étudiants</th>
+                                                    <th>💰 Revenus</th>
+                                                    <th>💸 Charges</th>
+                                                    <th>🏦 Trésorerie</th>
+                                                    <!-- Scenario B headers -->
+                                                    <th>👥 Étudiants</th>
+                                                    <th>💰 Revenus</th>
+                                                    <th>💸 Charges</th>
+                                                    <th>🏦 Trésorerie</th>
+                                                    <!-- Differences -->
+                                                    <th>△ Trésorerie</th>
+                                                    <th>△ Étudiants</th>
+                                                </tr>
+                                            </thead>
+                                            <tbody>
+                                                <template x-for="(monthData, index) in getCombinedTimelineData()" :key="index">
+                                                    <tr>
+                                                        <td class="month-cell">
+                                                            <strong x-text="monthData.month"></strong>
+                                                            <template x-if="monthData.scenarioA.milestone">
+                                                                <span class="milestone" x-text="monthData.scenarioA.milestone"></span>
+                                                            </template>
+                                                            <template x-if="monthData.scenarioB.milestone && monthData.scenarioB.milestone !== monthData.scenarioA.milestone">
+                                                                <span class="milestone" x-text="monthData.scenarioB.milestone"></span>
+                                                            </template>
+                                                        </td>
+                                                        
+                                                        <!-- Scenario A data -->
+                                                        <td x-text="monthData.scenarioA.students"></td>
+                                                        <td x-text="formatCurrency(monthData.scenarioA.revenue)"></td>
+                                                        <td x-text="formatCurrency(monthData.scenarioA.expenses)"></td>
+                                                        <td :class="{'negative': monthData.scenarioA.cashflow < 0}" x-text="formatCurrency(monthData.scenarioA.cashflow)"></td>
+                                                        
+                                                        <!-- Scenario B data -->
+                                                        <td x-text="monthData.scenarioB.students"></td>
+                                                        <td x-text="formatCurrency(monthData.scenarioB.revenue)"></td>
+                                                        <td x-text="formatCurrency(monthData.scenarioB.expenses)"></td>
+                                                        <td :class="{'negative': monthData.scenarioB.cashflow < 0}" x-text="formatCurrency(monthData.scenarioB.cashflow)"></td>
+                                                        
+                                                        <!-- Differences -->
+                                                        <td class="diff-cell" 
+                                                            :class="getTimelineDiffClass(monthData.scenarioA.cashflow, monthData.scenarioB.cashflow)"
+                                                            x-text="formatCurrency(monthData.differences.cashflow)"></td>
+                                                        <td class="diff-cell"
+                                                            :class="getTimelineDiffClass(monthData.scenarioA.students, monthData.scenarioB.students)"
+                                                            x-text="monthData.differences.students"></td>
+                                                    </tr>
+                                                </template>
+                                            </tbody>
+                                        </table>
+                                    </div>
+                                    
+                                    <!-- Timeline Summary -->
+                                    <div class="timeline-summary">
+                                        <h4>📊 Résumé de la Période</h4>
+                                        <div class="summary-stats">
+                                            <div class="stat-card">
+                                                <h5>💰 Écart de Trésorerie Final</h5>
+                                                <span class="stat-value" 
+                                                      :class="getComparisonClass('finalCash')"
+                                                      x-text="getComparisonDifference('finalCash')"></span>
+                                            </div>
+                                            <div class="stat-card">
+                                                <h5>👥 Écart d'Étudiants Final</h5>
+                                                <span class="stat-value"
+                                                      :class="getComparisonClass('totalStudents')"
+                                                      x-text="getComparisonDifference('totalStudents')"></span>
+                                            </div>
+                                            <div class="stat-card">
+                                                <h5>🎯 Points Clés</h5>
+                                                <div class="key-insights">
+                                                    <template x-if="comparisonDataA?.breakEvenMonth && comparisonDataB?.breakEvenMonth">
+                                                        <p x-text="`Point mort: ${Math.abs(comparisonDataA.breakEvenMonth - comparisonDataB.breakEvenMonth)} mois d'écart`"></p>
+                                                    </template>
+                                                    <template x-if="comparisonDataA?.finalCash > comparisonDataB?.finalCash">
+                                                        <p x-text="`${getScenarioDisplayName(comparisonScenarioA)} génère plus de trésorerie`"></p>
+                                                    </template>
+                                                    <template x-if="comparisonDataB?.finalCash > comparisonDataA?.finalCash">
+                                                        <p x-text="`${getScenarioDisplayName(comparisonScenarioB)} génère plus de trésorerie`"></p>
+                                                    </template>
+                                                </div>
+                                            </div>
+                                        </div>
+                                    </div>
+                                </div>
+                            </div>
+
+                            <!-- Export Tab -->
+                            <div x-show="comparisonActiveTab === 'export'" class="tab-panel">
+                                <div class="export-comparison">
+                                    <h3>📤 Options d'Export</h3>
+                                    <div class="export-options">
+                                        <button @click="exportComparison()" class="btn-primary">
+                                            📊 Exporter Comparaison JSON
+                                        </button>
+                                        <button @click="swapScenarios()" class="btn-secondary">
+                                            🔄 Inverser les Scénarios
+                                        </button>
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- No selection message -->
+                    <div x-show="!comparisonScenarioA || !comparisonScenarioB" class="no-selection-message">
+                        <div class="message-card">
+                            <h3>🎯 Sélectionnez deux scénarios</h3>
+                            <p>Choisissez deux scénarios dans les menus déroulants ci-dessus pour commencer la comparaison.</p>
+                            <p><strong>Astuce:</strong> Vous pouvez comparer vos paramètres actuels avec un scénario sauvegardé.</p>
+                        </div>
+                    </div>
+                </div>
+            </div>
+            
+            <!-- Phase 1 - Goals Panel Overlay -->
+            <div x-show="showGoalsPanel" class="goals-panel-overlay" x-transition>
+                <div class="goals-panel">
+                    <div class="goals-panel-header">
+                        <h3>📊 Suivi des Objectifs</h3>
+                        <button @click="showGoalsPanel = false" class="close-btn">✕</button>
+                    </div>
+                    
+                    <div class="goals-list">
+                        <template x-for="(goal, key) in goals" :key="key">
+                            <div class="goal-item" :class="{'achieved': goal.achieved}">
+                                <div class="goal-header">
+                                    <h4 x-text="goal && goal.name ? goal.name : 'Objectif'"></h4>
+                                    <span class="goal-status" :class="{'achieved': goal.achieved}">
+                                        <span x-show="goal.achieved">✅</span>
+                                        <span x-show="!goal.achieved">⏳</span>
+                                    </span>
+                                </div>
+                                
+                                <div class="goal-description">
+                                    <p x-text="goal.description"></p>
+                                </div>
+                                
+                                <div class="goal-target">
+                                    <label>Objectif: </label>
+                                    <input type="number" 
+                                           x-model="goal.target" 
+                                           @change="setGoalTarget(key, goal.target)"
+                                           class="goal-target-input">
+                                    <span x-text="goal.unit"></span>
+                                </div>
+                                
+                                <div class="goal-progress">
+                                    <div class="progress-bar">
+                                        <div class="progress-fill" 
+                                             :style="`width: ${Math.min(getGoalProgressPercentage(key), 100)}%`"
+                                             :class="{'achieved': goal.achieved}"></div>
+                                    </div>
+                                    <div class="progress-text">
+                                        <span class="current-value" x-text="formatGoalValue(key)"></span>
+                                        <span class="progress-percentage" x-text="`${Math.round(getGoalProgressPercentage(key))}%`"></span>
+                                    </div>
+                                </div>
+                            </div>
+                        </template>
+                    </div>
+                    
+                    <div class="goals-summary">
+                        <div class="achievement-count">
+                            <span x-text="`${Object.values(goals).filter(g => g.achieved).length} / ${Object.keys(goals).length} objectifs atteints`"></span>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </main>
+    </div>
+    
+    <!-- Validation Details Panel -->
+    <div x-show="showValidationDetails" class="validation-overlay" @click="showValidationDetails = false"></div>
+    <div class="validation-details-panel" :class="{'show': showValidationDetails}">
+        <div class="validation-details-header">
+            <h3>📋 Détails de Validation</h3>
+            <button @click="showValidationDetails = false" class="close-btn">✕</button>
+        </div>
+        <div class="validation-details-content">
+            <div x-show="validationErrors.length > 0" class="validation-section">
+                <h4>❌ Erreurs (<span x-text="validationErrors.length"></span>)</h4>
+                <template x-for="error in validationErrors" :key="error">
+                    <div class="validation-item error" x-text="error"></div>
+                </template>
+            </div>
+            
+            <div x-show="validationWarnings.length > 0" class="validation-section">
+                <h4>⚠️ Avertissements (<span x-text="validationWarnings.length"></span>)</h4>
+                <template x-for="warning in validationWarnings" :key="warning">
+                    <div class="validation-item warning" x-text="warning"></div>
+                </template>
+            </div>
+            
+            <div x-show="validationErrors.length === 0 && validationWarnings.length === 0" class="validation-section">
+                <h4>✅ Validation Réussie</h4>
+                <div class="validation-item">
+                    Tous les paramètres sont valides et conformes aux règles de validation.
+                </div>
+            </div>
+            
+            <div class="validation-section">
+                <h4>ℹ️ Guide de Validation</h4>
+                <div class="validation-item">
+                    <strong>Erreurs:</strong> Paramètres en dehors des plages acceptables qui peuvent causer des problèmes de calcul.
+                </div>
+                <div class="validation-item">
+                    <strong>Avertissements:</strong> Paramètres techniquement valides mais pouvant indiquer des problèmes de viabilité.
+                </div>
+            </div>
+        </div>
+    </div>
+    
+    <script>
+        // Dynamic cache-busted script loading
+        (function() {
+            // Update CSS with cache buster
+            const cssLink = document.getElementById('main-css');
+            if (cssLink) {
+                cssLink.href = 'styles.css?v=' + window.CACHE_BUSTER;
+            }
+            
+            // Local JavaScript files that need cache busting
+            const localScripts = [
+                'models/financial.js',
+                'models/taxes.js',
+                'models/simulation.js',
+                'utils/charts.js',
+                'utils/export.js',
+                'utils/scenarioManager.js',
+                'utils/tooltips.js',
+                'utils/validation.js',
+                'utils/errorHandler.js',
+                'utils/scenarioComparison.js',
+                'services/financialService.js',
+                'services/stateManager.js',
+                'app.js'
+            ];
+            
+            // Load scripts sequentially with cache busting
+            function loadScript(index) {
+                if (index >= localScripts.length) {
+                    // All scripts loaded, now load Alpine.js
+                    console.log('✅ All application scripts loaded, loading Alpine.js...');
+                    const alpineScript = document.createElement('script');
+                    alpineScript.src = 'https://cdn.jsdelivr.net/npm/alpinejs@3.x.x/dist/cdn.min.js';
+                    alpineScript.defer = true;
+                    alpineScript.onload = function() {
+                        console.log('✅ Alpine.js loaded - Application ready!');
+                    };
+                    document.head.appendChild(alpineScript);
+                    return;
+                }
+                
+                const script = document.createElement('script');
+                const scriptPath = localScripts[index];
+                script.src = scriptPath + '?v=' + window.CACHE_BUSTER;
+                
+                script.onload = function() {
+                    console.log('✅ Loaded:', scriptPath);
+                    loadScript(index + 1);
+                };
+                
+                script.onerror = function() {
+                    console.error('❌ Failed to load:', scriptPath);
+                    loadScript(index + 1); // Continue loading other scripts
+                };
+                
+                document.head.appendChild(script);
+            }
+            
+            // Start loading scripts
+            console.log('🚀 Loading application scripts with cache busting...');
+            loadScript(0);
+        })();
+    </script>
+</body>
+</html>
